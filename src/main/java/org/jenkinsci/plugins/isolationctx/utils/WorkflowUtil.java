@@ -17,7 +17,6 @@ package org.jenkinsci.plugins.isolationctx.utils;
 
 import org.jenkinsci.plugins.workflow.graph.BlockStartNode;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
-
 import hudson.model.Action;
 import hudson.model.Run;
 

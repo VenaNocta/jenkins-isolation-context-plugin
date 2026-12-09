@@ -50,6 +50,9 @@ public class IsolationContextStepListener implements StepListener {
 
 		final IsolationContextBuilder builder = contextOverride(stepDescriptor, flowNode, context);
 		if (builder != null) {
+			// we provide a IsolationContextBuilder so that the IsolationContext can be
+			// correctly initialized after the WorkspaceAction was allocated,
+			// otherwise it will fail!
 			flowNode.addAction(new IsolationContextAction(flowNode, builder));
 		}
 		return;

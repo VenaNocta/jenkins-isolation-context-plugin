@@ -94,6 +94,8 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<root-dir>${basedir}</root-dir>
 		<hpi.bundledArtifacts></hpi.bundledArtifacts>
+		<!-- we use Beta to access back on workarounds! -->
+		<useBeta>true</useBeta>
 		<!-- VERSIONS -->
 		<revision>1.0</revision>
 		<changelist>0</changelist>
@@ -251,7 +253,9 @@
 							<configuration>
 								<toolchains>
 									<jdk>
-										<version>openjdk-${maven.compiler.release}</version>
+										<version>
+											openjdk-${maven.compiler.release}
+										</version>
 									</jdk>
 								</toolchains>
 							</configuration>

@@ -27,9 +27,12 @@ import org.jenkinsci.plugins.isolationctx.utils.WorkflowUtil;
 import org.jenkinsci.plugins.workflow.actions.FlowNodeAction;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.model.InvisibleAction;
 import hudson.model.Run;
 
+@SuppressFBWarnings(value = { "IS2_INCONSISTENT_SYNC" },
+		justification = "Sync only required and handled for async _future")
 public class IsolationContextAction extends InvisibleAction implements FlowNodeAction {
 
 	protected final IsolationContextBuilder builder;
@@ -81,7 +84,7 @@ public class IsolationContextAction extends InvisibleAction implements FlowNodeA
 		return this._future = CompletableFuture.supplyAsync(this::build);
 	}
 
-	public synchronized IsolationContext getContext() throws InterruptedException, IOException {
+	public IsolationContext getContext() throws InterruptedException, IOException {
 		try {
 			return getContextFuture().get();
 		} catch (ExecutionException e) {

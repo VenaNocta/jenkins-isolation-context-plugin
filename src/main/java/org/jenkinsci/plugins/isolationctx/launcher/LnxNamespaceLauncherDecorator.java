@@ -28,6 +28,7 @@ import org.jenkinsci.plugins.isolationctx.dto.LnxIdentity;
 import org.jenkinsci.plugins.isolationctx.utils.WriteTempLnxEnvFileCallable;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.AbortException;
 import hudson.EnvVars;
 import hudson.FilePath;
@@ -47,6 +48,8 @@ public class LnxNamespaceLauncherDecorator extends LauncherDecorator implements 
 		this.ctx = lnxContext;
 	}
 
+	@SuppressFBWarnings(value = { "DLS_DEAD_LOCAL_STORE" },
+			justification = "enable EL10 support when Distro-fingerprinting is implemented")
 	protected List<String> nsenterCmd(final boolean isolateNetwork, FilePath workspace) throws Throwable {
 		if (workspace == null)
 			workspace = this.ctx.getRawWorkspace();

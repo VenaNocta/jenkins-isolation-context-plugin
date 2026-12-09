@@ -16,7 +16,9 @@
 package org.jenkinsci.plugins.isolationctx.provider;
 
 import org.jenkinsci.plugins.workflow.actions.WorkspaceAction;
+import org.jenkinsci.plugins.workflow.flow.FlowExecutionOwner;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
+import org.jenkinsci.plugins.workflow.log.LogStorage;
 import org.jenkinsci.plugins.workflow.steps.StepContext;
 import org.jenkinsci.plugins.workflow.steps.StepDescriptor;
 import org.jenkinsci.plugins.workflow.support.steps.ExecutorStep;
@@ -37,6 +39,7 @@ import hudson.model.Node;
 import hudson.model.Run;
 import hudson.model.TaskListener;
 import jenkins.model.Jenkins;
+import jenkins.security.XStreamNotDeserializable;
 
 @OptionalExtension(requireClasses = { ExecutorStep.class })
 public class NodeIsolationCtxProvider implements IsolationContextProvider {
@@ -55,6 +58,7 @@ public class NodeIsolationCtxProvider implements IsolationContextProvider {
 
 		private static final long serialVersionUID = 1L;
 
+		@XStreamNotDeserializable
 		protected final transient StepContext _context;
 
 		public Builder(final StepContext context) {
@@ -71,29 +75,40 @@ public class NodeIsolationCtxProvider implements IsolationContextProvider {
 					: Jenkins.get()
 							.getNode(ws.getNode());
 
-			final Run<?, ?> run = (this._context == null ? //
-					IsolationContextBuilder.findContext(flowNode) : this._context).get(Run.class);
+			final FlowExecutionOwner owner = flowNode.getExecution()
+					.getOwner();
+			final Run<?, ?> run;
+			if (this._context == null) {
+				if (owner.getExecutable() instanceof Run _run)
+					run = _run;
+				else
+					run = null;
+			} else {
+				run = this._context.get(Run.class);
+			}
 			// bypass context isolation if allowed
 			if (NodeIsolationProperty.isDisabled(node) && !IsolationContextRunListener.isIsolationForced(run)) {
-				this._context.get(TaskListener.class)
+				LogStorage.of(owner)
+						.nodeListener(flowNode)
 						.getLogger()
 						.println("INFO: Context Isolation is disabled");
 				return null;
 			}
 
-			return selectIsolationContext(flowNode, node.toComputer(), this._context);
+			return selectIsolationContext(flowNode, node.toComputer(), run);
 		}
 
 		protected IsolationContext selectIsolationContext(final FlowNode flowNode, final Computer computer,
-				final StepContext context) throws IOException, InterruptedException {
+				final Run<?, ?> run) throws IOException, InterruptedException {
 			final ComputerIsolationHandler isolationHandler;
 			{
 				final ComputerIsolationStateAction computerState = ComputerIsolationStateAction.get(computer);
 				isolationHandler = computerState == null ? null : computerState.isolationHandler();
 			}
-
-			final Run<?, ?> run = context.get(Run.class);
-			final TaskListener listener = context.get(TaskListener.class);
+			final FlowExecutionOwner owner = flowNode.getExecution()
+					.getOwner();
+			final TaskListener listener = LogStorage.of(owner)
+					.nodeListener(flowNode);
 
 			if (isolationHandler == null) {
 				// when the handler is null it usually means isolation is disabled on the Node

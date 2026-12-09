@@ -33,13 +33,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-import org.jenkinsci.plugins.isolationctx.LinuxNamespaceContext;
 import org.jenkinsci.plugins.isolationctx.dto.TrafficMap;
 import org.jenkinsci.plugins.isolationctx.handler.ComputerIsolationHandler;
 import org.jenkinsci.plugins.isolationctx.provider.NodeIsolationHandlerProvider;
 
 import com.thoughtworks.xstream.annotations.XStreamOmitField;
 
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.FilePath;
 import hudson.model.Computer;
@@ -370,6 +370,7 @@ public class ComputerIsolationStateAction extends InvisibleAction
 		return action;
 	}
 
+	@CheckForNull
 	public synchronized static ComputerIsolationStateAction init(@NonNull final Computer computer,
 			@NonNull final FilePath root) throws IOException, InterruptedException {
 		ComputerIsolationStateAction action = computer.getAction(ComputerIsolationStateAction.class);
@@ -378,6 +379,7 @@ public class ComputerIsolationStateAction extends InvisibleAction
 		return action;
 	}
 
+	@CheckForNull
 	public synchronized static ComputerIsolationStateAction get(final Computer computer)
 			throws IOException, InterruptedException {
 		if (computer == null)

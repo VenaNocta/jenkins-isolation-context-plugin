@@ -21,7 +21,7 @@ import java.io.Serializable;
 import org.jenkinsci.plugins.isolationctx.dto.net.NetInterface;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
 
-import edu.umd.cs.findbugs.annotations.CheckForNull;
+import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.FilePath;
 import hudson.LauncherDecorator;
 import hudson.FilePath.FileCallable;
@@ -37,7 +37,7 @@ public interface IsolationContext extends Serializable {
 
 	public void destroy() throws IOException, InterruptedException;
 
-	@CheckForNull
+	@NonNull
 	public FilePath getWorkspace();
 
 	public <T> T actInContext(FileCallable<T> callable) throws IOException, InterruptedException;

@@ -25,6 +25,9 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.stream.Collectors;
+
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+
 import java.util.Set;
 import hudson.Util;
 import jenkins.runeduniverse.utils.net.IpNetworkUtils;
@@ -69,6 +72,8 @@ public class TrafficMap implements Serializable {
 
 	private static final long serialVersionUID = 1L;
 
+	@SuppressFBWarnings(value = "MS_PKGPROTECT",
+			justification = "This constant is intentionally exposed as public API for downstream plugin integrations.")
 	public static final Class<?>[] SUPPORTED_IP_TYPES = new Class<?>[] { Ip4Address.class, Ip6Address.class };
 
 	protected final boolean forceSameIpType;
@@ -267,11 +272,12 @@ public class TrafficMap implements Serializable {
 		final TrafficMap map = new TrafficMap();
 		if (setNetA == null || setNetA.isEmpty() || setNetB == null || setNetB.isEmpty())
 			return map;
-		for (IpAddress<?> ipA : this.data.keySet()) {
+		for (Entry<IpAddress<?>, Map<IpAddress<?>, Map<Protocol, Set<Integer>>>> dataEntry : this.data.entrySet()) {
+			final IpAddress<?> ipA = dataEntry.getKey();
 			if (!setNetA.stream()
 					.anyMatch(netA -> netA != null && netA.contains(ipA)))
 				continue;
-			final Map<IpAddress<?>, Map<Protocol, Set<Integer>>> innerMap = this.data.get(ipA);
+			final Map<IpAddress<?>, Map<Protocol, Set<Integer>>> innerMap = dataEntry.getValue();
 			if (innerMap == null || innerMap.isEmpty())
 				continue;
 			for (IpAddress<?> ipB : new HashSet<>(innerMap.keySet())) {
@@ -296,18 +302,20 @@ public class TrafficMap implements Serializable {
 		final TrafficMap map = new TrafficMap();
 		if (setNetA == null || setNetA.isEmpty() || setNetB == null || setNetB.isEmpty())
 			return map;
-		for (IpAddress<?> ipA : this.data.keySet()) {
+		for (Entry<IpAddress<?>, Map<IpAddress<?>, Map<Protocol, Set<Integer>>>> dataEntry : this.data.entrySet()) {
+			final IpAddress<?> ipA = dataEntry.getKey();
 			if (!setNetA.stream()
 					.anyMatch(netA -> netA != null && netA.contains(ipA)))
 				continue;
-			final Map<IpAddress<?>, Map<Protocol, Set<Integer>>> innerMap = this.data.get(ipA);
+			final Map<IpAddress<?>, Map<Protocol, Set<Integer>>> innerMap = dataEntry.getValue();
 			if (innerMap == null || innerMap.isEmpty())
 				continue;
-			for (IpAddress<?> ipB : innerMap.keySet()) {
+			for (Entry<IpAddress<?>, Map<Protocol, Set<Integer>>> innerEntry : innerMap.entrySet()) {
+				final IpAddress<?> ipB = innerEntry.getKey();
 				if (!setNetB.stream()
 						.anyMatch(netB -> netB != null && netB.contains(ipB)))
 					continue;
-				final Map<Protocol, Set<Integer>> protoMap = innerMap.get(ipB);
+				final Map<Protocol, Set<Integer>> protoMap = innerEntry.getValue();
 				if (protoMap == null || protoMap.isEmpty())
 					continue;
 				final Set<Integer> ports = protoMap.remove(protocol);

@@ -64,6 +64,8 @@ import hudson.util.ArgumentListBuilder;
 import hudson.util.LogTaskListener;
 import hudson.util.StreamTaskListener;
 import jenkins.util.io.OnMaster;
+import net.runeduniverse.lib.utils.net.api.Ip4Address;
+import net.runeduniverse.lib.utils.net.api.Ip6Address;
 import net.runeduniverse.lib.utils.net.api.IpNet4Address;
 import net.runeduniverse.lib.utils.net.api.IpNet6Address;
 
@@ -71,6 +73,8 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		LnxHostHandler, LnxNetNamespaceHandler, OverlayFsHandler, OciRuntimeHandler {
 
 	private static final Logger LOGGER = Logger.getLogger(LinuxNamespaceContext.class.getName());
+
+	public static final String ISOLATION_CTX_SUB_PATH = "isolation-context";
 
 	protected final AtomicBoolean active = new AtomicBoolean(false);
 
@@ -81,7 +85,9 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 	@NonNull
 	protected final String _logPath;
 	@NonNull
-	protected final String _rootPath;
+	protected final String _nodeRootPath;
+	@NonNull
+	protected final String _ctxRootPath;
 	@NonNull
 	protected final String _dataRootPath;
 	@NonNull
@@ -111,9 +117,9 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		this._logPath = rootPath.child("logs/NodeIsolation.log")
 				.absolutize()
 				.getRemote();
-		this._rootPath = rootPath.child("isolation-context")
-				.absolutize()
+		this._nodeRootPath = rootPath.absolutize()
 				.getRemote();
+		this._ctxRootPath = this._nodeRootPath + "/" + ISOLATION_CTX_SUB_PATH;
 		this._dataRootPath = "data";
 		this._firewallToolPath = "firewall-tool.py";
 		this._networkToolPath = "network-tool.py";
@@ -138,33 +144,36 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		return new FilePath(this.channel, this._logPath);
 	}
 
-	protected final FilePath rootPath() {
-		return new FilePath(this.channel, this._rootPath);
+	protected final FilePath nodeRootPath() {
+		return new FilePath(this.channel, this._nodeRootPath);
+	}
+
+	protected final FilePath ctxRootPath() {
+		return new FilePath(this.channel, this._ctxRootPath);
 	}
 
 	protected final FilePath dataRootPath() {
-		return rootPath().child(this._dataRootPath);
+		return ctxRootPath().child(this._dataRootPath);
 	}
 
 	protected final FilePath firewallToolPath() {
-		return rootPath().child(this._firewallToolPath);
+		return ctxRootPath().child(this._firewallToolPath);
 	}
 
 	protected final FilePath networkToolPath() {
-		return rootPath().child(this._networkToolPath);
+		return ctxRootPath().child(this._networkToolPath);
 	}
 
 	protected final FilePath mountToolPath() {
-		return rootPath().child(this._mountToolPath);
+		return ctxRootPath().child(this._mountToolPath);
 	}
 
 	protected final FilePath ociRuntimeToolPath() {
-		return rootPath().child(this._ociRuntimeToolPath);
+		return ctxRootPath().child(this._ociRuntimeToolPath);
 	}
 
-	public final Launcher createLauncher(final TaskListener listener) {
-		return this.computer.getNode()
-				.createLauncher(listener);
+	public final Launcher createLauncher(final TaskListener listener) throws IOException, InterruptedException {
+		return LauncherUtil.createLauncher(this.channel, listener);
 	}
 
 	protected final LauncherUtil launchUtil() {
@@ -214,7 +223,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		final Launcher launcher = LauncherUtil.createLauncher(channel, listener);
 		boolean allOk = true;
 		// network setup
-		final FilePath networkToolPath = new FilePath(channel, this._rootPath + "/" + this._networkToolPath);
+		final FilePath networkToolPath = new FilePath(channel, this._ctxRootPath + "/" + this._networkToolPath);
 		if (networkToolPath.exists()) {
 			launcher.launch()
 					.cmds(new ArgumentListBuilder("/usr/bin/sudo", "/usr/bin/python3", networkToolPath.getRemote())
@@ -224,7 +233,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		} else
 			allOk = false;
 		// firewall setup
-		final FilePath firewallToolPath = new FilePath(channel, this._rootPath + "/" + this._firewallToolPath);
+		final FilePath firewallToolPath = new FilePath(channel, this._ctxRootPath + "/" + this._firewallToolPath);
 		if (firewallToolPath.exists()) {
 			launcher.launch()
 					.cmds(new ArgumentListBuilder("/usr/bin/sudo", "/usr/bin/python3", firewallToolPath.getRemote())
@@ -234,7 +243,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		} else
 			allOk = false;
 		// mount isolation setup
-		final FilePath mountToolPath = new FilePath(channel, this._rootPath + "/" + this._mountToolPath);
+		final FilePath mountToolPath = new FilePath(channel, this._ctxRootPath + "/" + this._mountToolPath);
 		if (mountToolPath.exists()) {
 			launcher.launch()
 					.cmds(new ArgumentListBuilder("/usr/bin/sudo", "/usr/bin/python3", mountToolPath.getRemote())
@@ -244,7 +253,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		} else
 			allOk = false;
 		// runtime setup
-		final FilePath ociRuntimeToolPath = new FilePath(channel, this._rootPath + "/" + this._ociRuntimeToolPath);
+		final FilePath ociRuntimeToolPath = new FilePath(channel, this._ctxRootPath + "/" + this._ociRuntimeToolPath);
 		if (ociRuntimeToolPath.exists()) {
 			launcher.launch()
 					.cmds(new ArgumentListBuilder("/usr/bin/sudo", "/usr/bin/bash", ociRuntimeToolPath.getRemote())
@@ -292,7 +301,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 		try {
 			try (OutputStream stream = tmpFilePath.write()) {
 				for (String hostif : data) {
-					stream.write(String.format("%s\n", hostif)
+					stream.write(String.format("%s%n", hostif)
 							.getBytes(StandardCharsets.UTF_8));
 				}
 				stream.flush();
@@ -355,7 +364,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 							continue;
 						for (Integer port : ports) {
 							stream.write(String
-									.format("%d|%s|%s|%s|%d\n", host.getIpFamily(), host.toCidrNotation(),
+									.format("%d|%s|%s|%s|%d%n", host.getIpFamily(), host.toCidrNotation(),
 											external.toCidrNotation(), protocol.toString(), port)
 									.getBytes(StandardCharsets.UTF_8));
 						}
@@ -514,9 +523,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 					.forEachOrdered(ociConfig::addMount);
 		}
 		return ociConfig.addProcMount()
-				.addTmpfsMount(this.computer.getNode()
-						.getRootPath()
-						.getRemote(), "mode=755", "size=64m");
+				.addTmpfsMount(this._nodeRootPath, "mode=755", "size=64m");
 	}
 
 	protected static OciMountEntry toOciMountEntry(final OciMountConfig config) {
@@ -645,18 +652,20 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 				, true);
 
 		final IpNet4Address subnet4 = link.getSubnetV4();
-		if (subnet4 != null) {
+		final Ip4Address hostIp4 = link.getHostAddressV4(), ctxIp4 = link.getContextAddressV4();
+		if (subnet4 != null && hostIp4 != null) {
 			wsExecAndJoinCmd(//
-					Arrays.asList("sudo", "ip", "addr", "add", link.getHostAddressV4()
-							.toCidrNotation() + "/" + subnet4.getMask(), "dev", hostIfaceName)//
+					Arrays.asList("sudo", "ip", "addr", "add", hostIp4.toCidrNotation() + "/" + subnet4.getMask(),
+							"dev", hostIfaceName)//
 					, true);
 		}
 
 		final IpNet6Address subnet6 = link.getSubnetV6();
-		if (subnet6 != null) {
+		final Ip6Address hostIp6 = link.getHostAddressV6(), ctxIp6 = link.getContextAddressV6();
+		if (subnet6 != null && hostIp6 != null) {
 			wsExecAndJoinCmd(//
-					Arrays.asList("sudo", "ip", "addr", "add", link.getHostAddressV6()
-							.toCidrNotation() + "/" + subnet6.getMask(), "dev", hostIfaceName)//
+					Arrays.asList("sudo", "ip", "addr", "add", hostIp6.toCidrNotation() + "/" + subnet6.getMask(),
+							"dev", hostIfaceName)//
 					, true);
 		}
 		wsExecAndJoinCmd(//
@@ -664,16 +673,14 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 				, true);
 
 		List<String> cmd;
-		if (subnet4 != null) {
+		if (subnet4 != null && ctxIp4 != null) {
 			cmd = nsenterNetCmd(processId);
-			cmd.addAll(Arrays.asList("ip", "addr", "add", link.getContextAddressV4()
-					.toCidrNotation() + "/30", "dev", contextIfaceName));
+			cmd.addAll(Arrays.asList("ip", "addr", "add", ctxIp4.toCidrNotation() + "/30", "dev", contextIfaceName));
 			wsExecAndJoinCmd(cmd, true);
 		}
-		if (subnet6 != null) {
+		if (subnet6 != null && ctxIp6 != null) {
 			cmd = nsenterNetCmd(processId);
-			cmd.addAll(Arrays.asList("ip", "addr", "add", link.getContextAddressV6()
-					.toCidrNotation() + "/126", "dev", contextIfaceName));
+			cmd.addAll(Arrays.asList("ip", "addr", "add", ctxIp6.toCidrNotation() + "/126", "dev", contextIfaceName));
 			wsExecAndJoinCmd(cmd, true);
 		}
 		cmd = nsenterNetCmd(processId);
