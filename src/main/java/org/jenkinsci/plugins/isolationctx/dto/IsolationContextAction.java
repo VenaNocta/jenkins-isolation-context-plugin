@@ -27,6 +27,7 @@ import org.jenkinsci.plugins.isolationctx.utils.WorkflowUtil;
 import org.jenkinsci.plugins.workflow.actions.FlowNodeAction;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
 
+import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.model.InvisibleAction;
 import hudson.model.Run;
@@ -56,7 +57,7 @@ public class IsolationContextAction extends InvisibleAction implements FlowNodeA
 	}
 
 	@Override
-	public void onLoad(final FlowNode parent) {
+	public void onLoad(@NonNull final FlowNode parent) {
 		this._flowNode = parent;
 		if (this.context != null) {
 			this.context.onLoad(this._flowNode);

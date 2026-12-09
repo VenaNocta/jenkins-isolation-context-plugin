@@ -76,6 +76,13 @@ The `LinuxNamespaceContext` tried to setup the isolated environment but failed a
 The `LinuxNamespaceContext` tried to setup the network for the isolated environment but failed. You are adviced to look up the error log!
 
 
+#### `[E:LNX:1:105]` - Raw-Workspace is not available
+
+**Details**
+
+The `LinuxNamespaceContext` tried to setup the isolated environment but failed as the FilePath of the Node's workspace was null.
+
+
 #### `[E:LNX:1:200]` - Unexpected Error on Isolation Environment tear down
 
 **Details**

@@ -60,6 +60,7 @@ import org.jenkinsci.plugins.workflow.steps.StepExecution;
 
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.FilePath;
 import hudson.FilePath.FileCallable;
 import hudson.Launcher;
@@ -99,17 +100,21 @@ public class LinuxNamespaceContext implements IsolationContext {
 	protected long processId = -1;
 	protected OverlayFsMountData overlayData = null;
 
-	protected transient final Object linkLock = new Object();
+	@SuppressFBWarnings(value = { "SE_TRANSIENT_FIELD_NOT_RESTORED" }, justification = "restored in init()")
+	protected transient Object linkLock;
+	@SuppressFBWarnings(value = { "SE_TRANSIENT_FIELD_NOT_RESTORED" }, justification = "restored in init()")
+	protected transient LauncherUtil launchUtil;
 
-	protected transient final LauncherUtil launchUtil = //
-			new LauncherUtil(() -> this.computer == null ? null : this.computer.getChannel(), this::logListener);
 	@XStreamNotDeserializable
 	protected transient Run<?, ?> run;
 	@XStreamNotDeserializable
 	protected transient Computer computer;
+	@NonNull
 	@XStreamNotDeserializable
 	protected transient WorkspaceAction ws;
 	@XStreamNotDeserializable
+	@SuppressFBWarnings(value = { "SE_TRANSIENT_FIELD_NOT_RESTORED" },
+			justification = "restored from FlowNode in onLoad()")
 	protected transient TaskListener listener;
 
 	protected final SortedMap<Integer, LnxNetLink> _activeLinks = new TreeMap<>();
@@ -120,10 +125,16 @@ public class LinuxNamespaceContext implements IsolationContext {
 
 	public LinuxNamespaceContext(final Run<?, ?> run, final FlowNode flowNode, final Computer computer,
 			final TaskListener listener) {
+		init();
 		this.factory = new LnxNamespaceLauncherDecorator(this);
 		this.run = run;
 		this.computer = computer;
-		this.ws = flowNode.getAction(WorkspaceAction.class);
+		final WorkspaceAction ws = flowNode.getAction(WorkspaceAction.class);
+		if (ws == null) {
+			throw new IllegalStateException(
+					"FlowNode.getAction(WorkspaceAction.class) is missing; LinuxNamespaceContext requires it's FlowNode to have a WorkspaceAction!");
+		}
+		this.ws = ws;
 		this.listener = listener;
 
 		this.containerIdAsPath = "jenkins_" + this.run.getParent()
@@ -131,15 +142,30 @@ public class LinuxNamespaceContext implements IsolationContext {
 		this.containerId = this.containerIdAsPath.replace('/', '-');
 	}
 
-	@Override
-	public void onLoad(final FlowNode parent) {
-		Objects.requireNonNull(parent, "LinuxNamespaceContext can not be loaded with FlowNode: null");
+	protected final void init() {
+		if (this.linkLock == null)
+			this.linkLock = new Object();
+		if (this.launchUtil == null) {
+			this.launchUtil = new LauncherUtil( //
+					() -> this.computer == null ? null : this.computer.getChannel(), this::logListener);
+		}
+	}
 
-		this.ws = parent.getAction(WorkspaceAction.class);
+	@Override
+	public void onLoad(@NonNull final FlowNode flowNode) {
+		init();
+		Objects.requireNonNull(flowNode, "LinuxNamespaceContext can not be loaded with FlowNode: null");
+		final WorkspaceAction ws = flowNode.getAction(WorkspaceAction.class);
+		if (ws == null) {
+			throw new IllegalStateException(
+					"FlowNode.getAction(WorkspaceAction.class) is missing; LinuxNamespaceContext requires it's FlowNode to have a WorkspaceAction!");
+		}
+
+		this.ws = ws;
 		this.computer = Jenkins.get()
 				.getComputer(this.ws.getNode());
 
-		final String flowNodeId = parent.getId();
+		final String flowNodeId = flowNode.getId();
 		try {
 			StepExecution.acceptAll(exec -> {
 				try {
@@ -151,7 +177,7 @@ public class LinuxNamespaceContext implements IsolationContext {
 						LinuxNamespaceContext.this.run = stepContext.get(Run.class);
 						LinuxNamespaceContext.this.listener = stepContext.get(TaskListener.class);
 					}
-				} catch (Exception ignore) {
+				} catch (RuntimeException | IOException | InterruptedException ignore) {
 				}
 			})
 					.get();
@@ -173,9 +199,11 @@ public class LinuxNamespaceContext implements IsolationContext {
 		return this.factory;
 	}
 
-	public FilePath getEnvCachePath() {
-		return this.ws.getWorkspace()
-				.withSuffix("@env_cache");
+	public FilePath getEnvCachePath() throws IOException {
+		final FilePath wsPath = this.ws.getWorkspace();
+		if (wsPath == null)
+			throw new IOException("Failed to access FilePath, Node (" + this.ws.getNode() + ") is unavailable!");
+		return wsPath.withSuffix("@env_cache");
 	}
 
 	public long getProcessId() {
@@ -238,7 +266,8 @@ public class LinuxNamespaceContext implements IsolationContext {
 		return handler.ctxLnxIdentity();
 	}
 
-	protected synchronized Lease overlayWorkspace(final FilePath workspacePath) throws InterruptedException {
+	protected synchronized Lease overlayWorkspace(final FilePath workspacePath)
+			throws IOException, InterruptedException {
 		if (this._overlayWorkspaceLease != null)
 			return this._overlayWorkspaceLease;
 		final Node node = this.computer.getNode();
@@ -251,8 +280,10 @@ public class LinuxNamespaceContext implements IsolationContext {
 		}
 		// fallback root-path
 		if (override != null) {
-			ociBundlePath = node.getRootPath()
-					.child(override)
+			final FilePath rootPath;
+			if (node == null || (rootPath = node.getRootPath()) == null)
+				throw new IOException("Failed to save, Node (" + this.computer.getName() + ") is offline!");
+			ociBundlePath = rootPath.child(override)
 					.child(this.containerIdAsPath);
 		} else
 			ociBundlePath = workspacePath.withSuffix("@overlay");
@@ -282,6 +313,10 @@ public class LinuxNamespaceContext implements IsolationContext {
 			}
 
 			final FilePath workspacePath = this.ws.getWorkspace();
+			if (workspacePath == null) {
+				pipeLog.println("[Linux-Namespace] [E:LNX:1:105] Failed to start isolated environment!");
+				return;
+			}
 			final String workspacePathRemote = workspacePath.absolutize()
 					.getRemote();
 			workspacePath.mkdirs();
@@ -415,12 +450,18 @@ public class LinuxNamespaceContext implements IsolationContext {
 
 	@Override
 	public <T> T actInContext(final FileCallable<T> callable) throws IOException, InterruptedException {
-		return getWorkspace().act(callable);
+		final FilePath wsPath = getWorkspace();
+		if (wsPath == null)
+			throw new IOException("Failed to access Workspace, Node (" + this.ws.getNode() + ") is unavailable!");
+		return wsPath.act(callable);
 	}
 
 	@Override
 	public <T> Future<T> actInContextAsync(final FileCallable<T> callable) throws IOException, InterruptedException {
-		return getWorkspace().actAsync(callable);
+		final FilePath wsPath = getWorkspace();
+		if (wsPath == null)
+			throw new IOException("Failed to access Workspace, Node (" + this.ws.getNode() + ") is unavailable!");
+		return wsPath.actAsync(callable);
 	}
 
 	@Override

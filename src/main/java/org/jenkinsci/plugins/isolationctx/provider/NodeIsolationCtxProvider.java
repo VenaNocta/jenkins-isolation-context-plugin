@@ -23,6 +23,8 @@ import org.jenkinsci.plugins.workflow.steps.StepContext;
 import org.jenkinsci.plugins.workflow.steps.StepDescriptor;
 import org.jenkinsci.plugins.workflow.support.steps.ExecutorStep;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+
 import java.io.IOException;
 import org.apache.commons.lang3.StringUtils;
 import org.jenkinsci.plugins.isolationctx.config.NodeIsolationProperty;
@@ -58,6 +60,9 @@ public class NodeIsolationCtxProvider implements IsolationContextProvider {
 
 		private static final long serialVersionUID = 1L;
 
+		@SuppressFBWarnings(value = { "SE_TRANSIENT_FIELD_NOT_RESTORED" },
+				justification = "StepContext is currently only retained as a shortcut, "
+						+ "since it currently can not be restored before the StepExecution is launched!")
 		@XStreamNotDeserializable
 		protected final transient StepContext _context;
 

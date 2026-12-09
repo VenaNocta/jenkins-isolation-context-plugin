@@ -44,6 +44,7 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.FilePath;
 import hudson.model.Computer;
 import hudson.model.InvisibleAction;
+import hudson.model.Node;
 import hudson.model.Run;
 import hudson.model.Saveable;
 import hudson.model.TaskListener;
@@ -192,7 +193,7 @@ public class ComputerIsolationStateAction extends InvisibleAction
 			final String runId = entry.getValue();
 			try {
 				final Run<?, ?> run = Run.fromExternalizableId(entry.getValue());
-				if (!run.isInProgress()) {
+				if (run == null || !run.isInProgress()) {
 					runIds2Free.add(runId);
 					continue;
 				}
@@ -295,8 +296,7 @@ public class ComputerIsolationStateAction extends InvisibleAction
 
 	protected void trySave() {
 		try {
-			_save(this.computer.getNode()
-					.getRootPath());
+			save();
 		} catch (IOException ignored) {
 			ignored.printStackTrace();
 		}
@@ -304,14 +304,15 @@ public class ComputerIsolationStateAction extends InvisibleAction
 
 	@Override
 	public void save() throws IOException {
-		_save(this.computer.getNode()
-				.getRootPath());
+		final Node node = this.computer.getNode();
+		final FilePath rootPath;
+		if (node == null || (rootPath = node.getRootPath()) == null)
+			throw new IOException("Failed to save, Node (" + this.computer.getName() + ") is offline!");
+		_save(rootPath);
 	}
 
-	private final void _save(final FilePath rootPath) throws IOException {
+	private final void _save(@NonNull final FilePath rootPath) throws IOException {
 		final FilePath configFile = getConfigFile(rootPath);
-		if (configFile == null)
-			return;
 		try (OutputStream stream = configFile.write()) {
 			Jenkins.XSTREAM2.toXMLUTF8(this, stream);
 		} catch (InterruptedException e) {
@@ -319,7 +320,7 @@ public class ComputerIsolationStateAction extends InvisibleAction
 		}
 	}
 
-	protected static FilePath getConfigFile(final FilePath rootPath) {
+	protected static FilePath getConfigFile(@NonNull final FilePath rootPath) {
 		return rootPath.child("isolation-ctx.xml");
 	}
 
