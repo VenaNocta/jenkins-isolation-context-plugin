@@ -18,6 +18,7 @@ package org.jenkinsci.plugins.isolationctx.config;
 import java.util.LinkedList;
 import java.util.List;
 
+import org.jenkinsci.Symbol;
 import org.kohsuke.accmod.Restricted;
 import org.kohsuke.accmod.restrictions.NoExternalUse;
 import org.kohsuke.stapler.DataBoundConstructor;
@@ -69,6 +70,7 @@ public class ScriptedLnxIsolationRuntime implements IsolationRuntime {
 	}
 
 	@Extension
+	@Symbol("linuxScripted")
 	public static class DescriptorImpl extends Descriptor<IsolationRuntime> {
 		@Override
 		public String getDisplayName() {

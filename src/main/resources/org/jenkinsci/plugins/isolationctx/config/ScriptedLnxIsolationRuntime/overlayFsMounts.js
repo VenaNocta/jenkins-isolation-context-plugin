@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", function() {
 	initializeMountVisibility();
 });
 document.addEventListener("change", function(event) {
-	if (event.target.matches('[name="_.type2"]')) {
+	if (event.target.matches('[name="_.type"]')) {
 		const chunk = event.target.closest(".repeated-chunk");
 		if (chunk) {
 			updateMountVisibility(chunk);
@@ -53,7 +53,7 @@ function initializeMountVisibility() {
 }
 
 function updateMountVisibility(chunk) {
-	const type = chunk.querySelector('[name="_.type2"]')?.value;
+	const type = chunk.querySelector('[name="_.type"]')?.value;
 	const altType = chunk.querySelector(".mount-altType-field");
 	const source = chunk.querySelector(".mount-source-field");
 	if (altType)
@@ -123,12 +123,12 @@ async function resetOverlayFsMounts(button) {
 		for (let i = 0; i < mounts.length; i++) {
 			const chunk = chunks[i];
 			const mount = mounts[i];
-			const typeSelect = chunk.querySelector('[name="_.type2"]');
+			const typeSelect = chunk.querySelector('[name="_.type"]');
 			if (!typeSelect)
-				throw new Error("Could not find type2 select in row " + i);
+				throw new Error("Could not find type select in row " + i);
 
-			await waitForSelectOption(typeSelect, mount.type2);
-			setMountField(chunk, "type2", mount.type2);
+			await waitForSelectOption(typeSelect, mount.type);
+			setMountField(chunk, "type", mount.type);
 			setMountField(chunk, "altType", mount.altType);
 			setMountField(chunk, "source", mount.source);
 			setMountField(chunk, "destination", mount.destination);

@@ -5,7 +5,7 @@
 	<div style="display:flex; gap:20px; width:100%;">
 		<div style="flex:0 0 auto; min-width:50%; display:flex; gap:20px;">
 			<div style="flex:0 0 auto; min-width:50%">
-				<f:entry field="type2" title="Type" default="tmpfs">
+				<f:entry field="type" title="Type" default="tmpfs">
 					<f:select />
 				</f:entry>
 			</div>

@@ -15,6 +15,7 @@
  */
 package org.jenkinsci.plugins.isolationctx.config;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -41,6 +42,7 @@ import hudson.util.FormValidation;
 import hudson.util.FormValidation.Kind;
 import hudson.util.ListBoxModel;
 import hudson.util.ListBoxModel.Option;
+import net.sf.json.JSONArray;
 import net.sf.json.JSONObject;
 
 public class OciMountConfig implements Describable<OciMountConfig> {
@@ -56,24 +58,27 @@ public class OciMountConfig implements Describable<OciMountConfig> {
 	@CheckForNull
 	protected final String destination;
 
-	@DataBoundConstructor
-	public OciMountConfig(final String type2, final String altType, final String source, final String destination) {
-		this.type = MountType.fromKey(type2);
+	public OciMountConfig(final MountType type, final String altType, final String source, final String destination) {
+		this.type = type;
 		this.altType = this.type.fixAltType(altType);
 		this.source = this.type.fixSource(source);
 		this.destination = this.type.fixDestination(destination);
 	}
 
-	public OciMountConfig(final String altType, final String source, final String destination) {
-		this(MountType.fromKey(altType)
-				.key(), altType, source, destination);
+	@DataBoundConstructor
+	public OciMountConfig(final String type, final String altType, final String source, final String destination) {
+		this(MountType.fromKey(type), altType, source, destination);
 	}
 
-	public MountType getType() {
+	public OciMountConfig(final String altType, final String source, final String destination) {
+		this(MountType.fromKey(altType), altType, source, destination);
+	}
+
+	public MountType type() {
 		return this.type;
 	}
 
-	public String getType2() {
+	public String getType() {
 		return this.type.key();
 	}
 
@@ -101,26 +106,24 @@ public class OciMountConfig implements Describable<OciMountConfig> {
 		return this.options.stream();
 	}
 
-	public OciMountConfig setOptions(final String... options) {
+	public OciMountConfig setOptions(final Stream<String> options) {
 		synchronized (this.options) {
 			this.options.clear();
 			if (options == null)
 				return this;
-			this.type.fixOptions(Stream.of(options))
+			this.type.fixOptions(options)
 					.forEach(this.options::add);
 		}
 		return this;
 	}
 
+	public OciMountConfig setOptions(final String... options) {
+		return setOptions(options == null ? null : Stream.of(options));
+	}
+
 	@DataBoundSetter
-	public void setOptions2(final String value) {
-		if (value == null)
-			return;
-		synchronized (this.options) {
-			this.options.clear();
-			this.type.fixOptions(Stream.of(value.split("\\|")))
-					.forEach(this.options::add);
-		}
+	public OciMountConfig setOptions(final Collection<String> options) {
+		return setOptions(options == null ? null : options.stream());
 	}
 
 	public boolean isValid() {
@@ -150,7 +153,7 @@ public class OciMountConfig implements Describable<OciMountConfig> {
 
 	public JSONObject toJSON() {
 		final JSONObject json = new JSONObject();
-		json.put("type2", getType2());
+		json.put("type", getType());
 		json.put("altType", getAltType());
 		json.put("source", getSource());
 		json.put("destination", getDestination());
@@ -176,10 +179,13 @@ public class OciMountConfig implements Describable<OciMountConfig> {
 				return key();
 			}
 		},
-		OTHER("---") {
+		AUTO("auto") {
 			@Override
-			public Option asOption() {
-				return new Option("OTHER", key());
+			public String fixAltType(String altType) {
+				altType = super.fixAltType(altType);
+				if (altType == null)
+					return key();
+				return altType;
 			}
 		};
 
@@ -234,12 +240,12 @@ public class OciMountConfig implements Describable<OciMountConfig> {
 
 		public static MountType fromKey(final String key) {
 			if (key == null || key.length() == 0)
-				return OTHER;
+				return AUTO;
 			for (MountType type : values()) {
 				if (key.equals(type.key()))
 					return type;
 			}
-			return OTHER;
+			return AUTO;
 		}
 	}
 
@@ -250,7 +256,19 @@ public class OciMountConfig implements Describable<OciMountConfig> {
 			return "Raw Mount Entry";
 		}
 
-		public ListBoxModel doFillType2Items() {
+		@Override
+		public OciMountConfig newInstance(final StaplerRequest2 req, final JSONObject formData) throws FormException {
+			// unwrap repoSelectorRef values
+			if (formData.remove("options2") instanceof String value) {
+				final JSONArray options = new JSONArray();
+				for (String option : value.split("\\|"))
+					options.add(option);
+				formData.put("options", options);
+			}
+			return super.newInstance(req, formData);
+		}
+
+		public ListBoxModel doFillTypeItems() {
 			final ListBoxModel dropdown = new ListBoxModel();
 			for (MountType mountType : MountType.values()) {
 				dropdown.add(mountType.asOption());
@@ -260,30 +278,33 @@ public class OciMountConfig implements Describable<OciMountConfig> {
 
 		@Restricted(NoExternalUse.class)
 		@POST
-		public FormValidation doCheckAltType(@QueryParameter final String type2, @QueryParameter final String value) {
-			final MountType type = MountType.fromKey(type2);
+		public FormValidation doCheckAltType(@QueryParameter(value = "type") final String typeKey,
+				@QueryParameter final String value) {
+			final MountType type = MountType.fromKey(typeKey);
 			return type.checkAltType(type.fixAltType(value));
 		}
 
 		@Restricted(NoExternalUse.class)
 		@POST
-		public FormValidation doCheckSource(@QueryParameter final String type2, @QueryParameter final String value) {
-			final MountType type = MountType.fromKey(type2);
+		public FormValidation doCheckSource(@QueryParameter(value = "type") final String typeKey,
+				@QueryParameter final String value) {
+			final MountType type = MountType.fromKey(typeKey);
 			return type.checkSource(type.fixSource(value));
 		}
 
 		@Restricted(NoExternalUse.class)
 		@POST
-		public FormValidation doCheckDestination(@QueryParameter final String type2,
+		public FormValidation doCheckDestination(@QueryParameter(value = "type") final String typeKey,
 				@QueryParameter final String value) {
-			final MountType type = MountType.fromKey(type2);
+			final MountType type = MountType.fromKey(typeKey);
 			return type.checkDestination(type.fixDestination(value));
 		}
 
 		@Restricted(NoExternalUse.class)
 		@POST
-		public FormValidation doCheckOptions2(@QueryParameter final String type2, @QueryParameter final String value) {
-			final MountType type = MountType.fromKey(type2);
+		public FormValidation doCheckOptions2(@QueryParameter(value = "type") final String typeKey,
+				@QueryParameter final String value) {
+			final MountType type = MountType.fromKey(typeKey);
 			return type.checkOptions(type.fixOptions(Stream.of(value.split("\\|")))
 					.iterator());
 		}
