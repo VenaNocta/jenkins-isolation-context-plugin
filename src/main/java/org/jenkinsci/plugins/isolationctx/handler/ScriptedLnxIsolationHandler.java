@@ -181,8 +181,7 @@ public class ScriptedLnxIsolationHandler implements ComputerIsolationHandler, On
 	}
 
 	protected final ScriptedLnxIsolationRuntime isolationRuntime() {
-		if (NodeIsolationProperty
-				.getIsolationRuntime(this.computer.getNode()) instanceof ScriptedLnxIsolationRuntime runtime)
+		if (NodeIsolationProperty.getRuntime(this.computer.getNode()) instanceof ScriptedLnxIsolationRuntime runtime)
 			return runtime;
 		return null;
 	}

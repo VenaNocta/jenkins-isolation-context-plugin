@@ -36,7 +36,7 @@ public class ScriptedLnxIsolationHandlerProvider implements NodeIsolationHandler
 	public boolean isApplicable(final Computer computer, final Channel channel) {
 		if (computer == null)
 			return false;
-		final IsolationRuntime runtime = NodeIsolationProperty.getIsolationRuntime(computer.getNode());
+		final IsolationRuntime runtime = NodeIsolationProperty.getRuntime(computer.getNode());
 		if (!(runtime instanceof ScriptedLnxIsolationRuntime))
 			return false;
 		try {

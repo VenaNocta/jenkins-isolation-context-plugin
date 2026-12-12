@@ -5,5 +5,5 @@
 		<f:checkbox />
 	</f:entry>
 	<f:dropdownDescriptorSelector
-		field="isolationRuntime" title="Runtime" />
+		field="runtime" title="Runtime" />
 </j:jelly>

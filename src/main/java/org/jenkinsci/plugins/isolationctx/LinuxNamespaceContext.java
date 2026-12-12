@@ -264,7 +264,7 @@ public class LinuxNamespaceContext implements IsolationContext {
 		final FilePath ociBundlePath;
 		String override = null;
 		// node specific root-path changes
-		final IsolationRuntime isoRuntime = NodeIsolationProperty.getIsolationRuntime(node);
+		final IsolationRuntime isoRuntime = NodeIsolationProperty.getRuntime(node);
 		if (isoRuntime instanceof ScriptedLnxIsolationRuntime runtime) {
 			override = runtime.getOverlayRootPath();
 		}

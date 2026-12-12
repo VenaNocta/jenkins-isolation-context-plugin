@@ -15,6 +15,7 @@
  */
 package org.jenkinsci.plugins.isolationctx.config;
 
+import org.jenkinsci.Symbol;
 import org.kohsuke.stapler.DataBoundConstructor;
 
 import hudson.Extension;
@@ -25,24 +26,24 @@ import hudson.slaves.NodePropertyDescriptor;
 public class NodeIsolationProperty extends NodeProperty<Node> {
 
 	private final boolean disabled;
-	private final IsolationRuntime isolationRuntime;
+	private final IsolationRuntime runtime;
 
 	public NodeIsolationProperty() {
 		this(false, null);
 	}
 
 	@DataBoundConstructor
-	public NodeIsolationProperty(final boolean disabled, final IsolationRuntime isolationRuntime) {
+	public NodeIsolationProperty(final boolean disabled, final IsolationRuntime runtime) {
 		this.disabled = disabled;
-		this.isolationRuntime = isolationRuntime;
+		this.runtime = runtime;
 	}
 
 	public boolean isDisabled() {
 		return this.disabled;
 	}
 
-	public IsolationRuntime getIsolationRuntime() {
-		return this.isolationRuntime;
+	public IsolationRuntime getRuntime() {
+		return this.runtime;
 	}
 
 	public static boolean isDisabled(final Node node) {
@@ -55,16 +56,17 @@ public class NodeIsolationProperty extends NodeProperty<Node> {
 		return prop.isDisabled();
 	}
 
-	public static IsolationRuntime getIsolationRuntime(final Node node) {
+	public static IsolationRuntime getRuntime(final Node node) {
 		if (node == null)
 			return null;
 		final NodeIsolationProperty prop = node.getNodeProperty(NodeIsolationProperty.class);
 		if (prop == null)
 			return null;
-		return prop.getIsolationRuntime();
+		return prop.getRuntime();
 	}
 
 	@Extension
+	@Symbol("nodeIsolation")
 	public static class DescriptorImpl extends NodePropertyDescriptor {
 		@Override
 		public String getDisplayName() {

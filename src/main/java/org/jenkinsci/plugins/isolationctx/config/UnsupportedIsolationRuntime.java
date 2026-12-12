@@ -15,6 +15,7 @@
  */
 package org.jenkinsci.plugins.isolationctx.config;
 
+import org.jenkinsci.Symbol;
 import org.kohsuke.stapler.DataBoundConstructor;
 
 import hudson.Extension;
@@ -27,6 +28,7 @@ public class UnsupportedIsolationRuntime implements IsolationRuntime {
 	}
 
 	@Extension(ordinal = 1000)
+	@Symbol("unsupported")
 	public static class DescriptorImpl extends Descriptor<IsolationRuntime> {
 		@Override
 		public String getDisplayName() {

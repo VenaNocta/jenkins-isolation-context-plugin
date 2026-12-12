@@ -35,7 +35,7 @@ public class UnsupportedIsolationHandlerProvider implements NodeIsolationHandler
 	public boolean isApplicable(final Computer computer, final Channel channel) {
 		if (computer == null)
 			return false;
-		final IsolationRuntime runtime = NodeIsolationProperty.getIsolationRuntime(computer.getNode());
+		final IsolationRuntime runtime = NodeIsolationProperty.getRuntime(computer.getNode());
 		return runtime instanceof UnsupportedIsolationRuntime;
 	}
 
