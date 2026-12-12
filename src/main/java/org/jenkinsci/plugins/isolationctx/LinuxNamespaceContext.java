@@ -15,19 +15,14 @@
  */
 package org.jenkinsci.plugins.isolationctx;
 
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.Collections;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -63,19 +58,14 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import hudson.FilePath;
 import hudson.FilePath.FileCallable;
-import hudson.Launcher;
 import hudson.LauncherDecorator;
 import hudson.model.Computer;
 import hudson.model.Node;
 import hudson.model.Run;
 import hudson.model.TaskListener;
 import hudson.remoting.Future;
-import hudson.remoting.RemoteInputStream;
-import hudson.remoting.RemoteOutputStream;
-import hudson.remoting.VirtualChannel;
 import hudson.slaves.WorkspaceList.Lease;
 import hudson.util.LogTaskListener;
-import jenkins.agents.ControllerToAgentFileCallable;
 import jenkins.model.Jenkins;
 import jenkins.security.XStreamNotDeserializable;
 import net.runeduniverse.lib.utils.net.api.Ip4Address;
@@ -579,94 +569,6 @@ public class LinuxNamespaceContext implements IsolationContext {
 					computerState.freeIpv6Subnet(link.getSubnetV6(), nodeLog);
 				}
 			}
-		}
-	}
-
-	protected static String outputToString(final Process process) {
-		try {
-			return new String(process.getInputStream()
-					.readAllBytes()).trim();
-		} catch (IOException e) {
-			throw new CompletionException(e);
-		}
-	}
-
-	public static class IOTriplet2 extends Launcher.IOTriplet {
-		@CheckForNull
-		public InputStream stdout, stderr;
-		@CheckForNull
-		public OutputStream stdin;
-		private static final long serialVersionUID = 1L;
-	}
-
-	public static interface RemoteProcess2 extends Launcher.RemoteProcess {
-
-		public long pid();
-
-		@NonNull
-		IOTriplet2 getIOtriplet();
-	}
-
-	public static class ExecRemoteProcess implements ControllerToAgentFileCallable<RemoteProcess2> {
-
-		private static final long serialVersionUID = 1L;
-
-		protected final List<String> cmd;
-
-		public ExecRemoteProcess(final List<String> cmd) {
-			this.cmd = cmd;
-		}
-
-		@Override
-		public RemoteProcess2 invoke(final File wsDir, final VirtualChannel channel)
-				throws IOException, InterruptedException {
-			final ProcessBuilder pb = new ProcessBuilder(cmd);
-
-			// final Map<String, String> env = pb.environment();
-			// env.clear();
-			// env.put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin");
-			// env.put("LANG", "C");
-			// env.put("LC_ALL", "C");
-
-			pb.directory(wsDir);
-			final Process process = pb.start();
-
-			return channel.export(RemoteProcess2.class, new RemoteProcess2() {
-
-				@Override
-				public long pid() {
-					return process.pid();
-				}
-
-				@Override
-				public void kill() throws IOException, InterruptedException {
-					process.destroy();
-				}
-
-				@Override
-				public int join() throws InterruptedException, IOException {
-					try {
-						return process.waitFor();
-					} catch (InterruptedException e) {
-						kill();
-						throw e;
-					}
-				}
-
-				@Override
-				public boolean isAlive() throws IOException, InterruptedException {
-					return process.isAlive();
-				}
-
-				@Override
-				public IOTriplet2 getIOtriplet() {
-					IOTriplet2 r = new IOTriplet2();
-					r.stdout = new RemoteInputStream(process.getInputStream(), RemoteInputStream.Flag.NOT_GREEDY);
-					r.stderr = new RemoteInputStream(process.getErrorStream(), RemoteInputStream.Flag.NOT_GREEDY);
-					r.stdin = new RemoteOutputStream(process.getOutputStream());
-					return r;
-				}
-			});
 		}
 	}
 }
