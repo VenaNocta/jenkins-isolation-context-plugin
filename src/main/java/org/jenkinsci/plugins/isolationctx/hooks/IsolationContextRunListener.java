@@ -23,7 +23,6 @@ import org.jenkinsci.plugins.isolationctx.config.JobIsolationProperty;
 import org.jenkinsci.plugins.isolationctx.dto.IsolationContextAction;
 
 import hudson.Extension;
-import hudson.model.Job;
 import hudson.model.Run;
 import hudson.model.TaskListener;
 import hudson.model.listeners.RunListener;
@@ -33,7 +32,7 @@ public class IsolationContextRunListener extends RunListener<Run<?, ?>> {
 
 	@Override
 	public void onStarted(final Run<?, ?> run, final TaskListener listener) {
-		if (!isIsolationForced(run) || run.getAction(IsolationContextAction.class) != null)
+		if (!JobIsolationProperty.isIsolationForced(run) || run.getAction(IsolationContextAction.class) != null)
 			return;
 
 		final IsolationContext context = new UnsupportedContext();
@@ -52,14 +51,5 @@ public class IsolationContextRunListener extends RunListener<Run<?, ?>> {
 		} catch (IOException | InterruptedException e) {
 			e.printStackTrace(listener.getLogger());
 		}
-	}
-
-	public static boolean isIsolationForced(final Run<?, ?> run) {
-		return run != null && isIsolationForced(run.getParent());
-	}
-
-	public static boolean isIsolationForced(final Job<?, ?> job) {
-		final JobIsolationProperty prop = job.getProperty(JobIsolationProperty.class);
-		return prop != null && prop.isEnabled();
 	}
 }

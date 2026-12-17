@@ -21,6 +21,7 @@ import hudson.Extension;
 import hudson.model.Job;
 import hudson.model.JobProperty;
 import hudson.model.JobPropertyDescriptor;
+import hudson.model.Run;
 
 public class JobIsolationProperty extends JobProperty<Job<?, ?>> {
 
@@ -39,6 +40,15 @@ public class JobIsolationProperty extends JobProperty<Job<?, ?>> {
 
 	public boolean isUnsafeCheckoutEnabled() {
 		return this.unsafeCheckoutEnabled;
+	}
+
+	public static boolean isIsolationForced(final Run<?, ?> run) {
+		return run != null && isIsolationForced(run.getParent());
+	}
+
+	public static boolean isIsolationForced(final Job<?, ?> job) {
+		final JobIsolationProperty prop = job.getProperty(JobIsolationProperty.class);
+		return prop != null && prop.isEnabled();
 	}
 
 	@Extension

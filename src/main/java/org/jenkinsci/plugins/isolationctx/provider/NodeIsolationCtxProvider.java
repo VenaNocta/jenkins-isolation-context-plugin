@@ -32,8 +32,8 @@ import org.jenkinsci.plugins.isolationctx.dto.IsolationContextAction;
 import org.jenkinsci.plugins.isolationctx.IsolationContext;
 import org.jenkinsci.plugins.isolationctx.UnsupportedContext;
 import org.jenkinsci.plugins.isolationctx.config.ComputerIsolationStateAction;
+import org.jenkinsci.plugins.isolationctx.config.JobIsolationProperty;
 import org.jenkinsci.plugins.isolationctx.handler.ComputerIsolationHandler;
-import org.jenkinsci.plugins.isolationctx.hooks.IsolationContextRunListener;
 import org.jenkinsci.plugins.variant.OptionalExtension;
 
 import hudson.model.Computer;
@@ -92,7 +92,7 @@ public class NodeIsolationCtxProvider implements IsolationContextProvider {
 				run = this._context.get(Run.class);
 			}
 			// bypass context isolation if allowed
-			if (NodeIsolationProperty.isDisabled(node) && !IsolationContextRunListener.isIsolationForced(run)) {
+			if (NodeIsolationProperty.isDisabled(node) && !JobIsolationProperty.isIsolationForced(run)) {
 				LogStorage.of(owner)
 						.nodeListener(flowNode)
 						.getLogger()

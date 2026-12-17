@@ -15,7 +15,6 @@
  */
 package org.jenkinsci.plugins.isolationctx.config;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.jenkinsci.plugins.variant.OptionalExtension;
@@ -54,7 +53,8 @@ public class JobIsolationBranchProperty extends BranchProperty {
 		return new JobDecorator<P, B>() {
 			@Override
 			public List<JobProperty<? super P>> jobProperties(final List<JobProperty<? super P>> properties) {
-				final List<JobProperty<? super P>> result = new ArrayList<>(properties);
+				final List<JobProperty<? super P>> result = asArrayList(properties);
+				result.removeIf(p -> p instanceof JobIsolationProperty);
 				result.add(JobIsolationBranchProperty.this.getJobProperty());
 				return result;
 			}
